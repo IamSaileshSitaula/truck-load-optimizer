@@ -1,863 +1,202 @@
-# 🚚 Intelligent Truck Load Optimizer
+# Intelligent Truck Load Optimizer
 
-## 📋 Executive Summary
+An interactive, **zero-build, 100% client-side** 3D truck loading, fleet dispatch, and DOT compliance workbench built with **Browser ES Modules**, **Three.js (`0.170.0`)**, and optional **local Llama 3 (Ollama)** intelligence with full deterministic local fallback.
 
-An advanced AI-powered logistics optimization application that uses Google's Gemini 2.5 Flash API to generate optimal truck loading plans. The system intelligently analyzes cargo specifications, truck capacities, and user-defined constraints to minimize shipping costs while maximizing efficiency through smart pallet-based 3D visualization and real-time optimization.
-
-**Developed by:** Sailendra Silwal  
-**Course:** [Your Course Name]  
-**Date:** November 2025  
-**Technology Stack:** React 19, TypeScript, Vite, Google Gemini AI, HTML5 Canvas
+**Developed by:** Sailesh Sitaula  
+**Architecture:** Zero-Build Browser ES Modules (`index.html` + `js/logistics-engine.js` + `js/io-exports.js`)  
+**3D Rendering:** Three.js `0.170.0` (`WebGLRenderer` + `OrbitControls`) via ES `importmap`  
+**Local AI (Optional):** Ollama (`llama3:latest` on `http://localhost:11434`) — **no cloud API keys required**
 
 ---
 
-## 🎯 Project Overview
+## Executive Summary
 
-### Problem Statement
-Modern logistics companies face complex challenges in optimizing truck loads:
-- Inefficient space utilization leading to increased costs
-- Manual planning prone to errors and suboptimal decisions
-- Difficulty visualizing 3D box arrangements
-- Balancing weight and volume constraints
-- Meeting specific utilization requirements
+Instead of relying on cloud APIs or external build toolchains, the **Intelligent Truck Load Optimizer** executes deterministic 3D pallet packing, multi-truck cost optimization, axle load equilibrium math, and 49 CFR Hazmat compliance completely inside the browser:
 
-### Solution
-This application leverages artificial intelligence to:
-1. **Analyze** cargo specifications and truck capacities
-2. **Generate** optimal loading plans using AI
-3. **Visualize** 3D pallet-based box arrangements
-4. **Calculate** economic efficiency scores
-5. **Provide** actionable recommendations
+- **Zero API keys & offline-ready core:** All packing, routing, axle-weight math, and printable Bill of Lading generation run locally in ES modules without external backend calls.
+- **Grounded local AI assistance:** When a local Ollama (`llama3`) instance is running, it classifies unstructured SKU names into physical/hazmat/temperature attributes and writes dispatch insights strictly from pre-computed engine metrics — automatically falling back to deterministic local rules when offline.
+- **Interactive 3D Load Workbench:** Inspect multi-truck load plans in Three.js (`3D Orbit`, `Side Profile`, `Top-Down Plan`), click-to-move pallets between deck slots with live axle/CoG/LIFO recalculation, and export dispatch-ready WMS JSON or self-contained HTML/SVG Bills of Lading.
 
 ---
 
-## 🏗️ Architecture Overview
+## Architecture Overview
 
-### System Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     Frontend (React + TypeScript)            │
-├─────────────────────────────────────────────────────────────┤
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │ Box Input    │  │ Truck        │  │ Optimization │      │
-│  │ Table        │  │ Selector     │  │ Sliders      │      │
-│  └──────────────┘  └──────────────┘  └──────────────┘      │
-│                                                               │
-│  ┌──────────────┐  ┌──────────────────────────────────┐    │
-│  │ Results      │  │ 3D Truck Visualization           │    │
-│  │ Display      │  │ (Canvas-based Pallet System)     │    │
-│  └──────────────┘  └──────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────────┘
-                            ↓↑ API Calls
-┌─────────────────────────────────────────────────────────────┐
-│              Google Gemini 2.5 Flash API                     │
-│  • Natural Language Understanding                            │
-│  • Structured JSON Output                                    │
-│  • Logistics Optimization                                    │
-│  • Automatic Retry with Exponential Backoff                 │
-└─────────────────────────────────────────────────────────────┘
+```text
+┌───────────────────────────────────────────────────────────────────────────┐
+│                   Browser Application (index.html)                        │
+│  • 2-Stage Workflow UI ("1. Define Shipment"  ↔  "2. 3D Load Plan")       │
+│  • Full-width Cargo Table, Fleet Yard & Cost Grid, Route & Rules Panel    │
+│  • Three.js 0.170.0 Viewport (OrbitControls, Top-Down P#/S# & Door Signs) │
+│  • Interactive Click-to-Move Pallet Override & Dark/Light Studio Theme    │
+└───────────────┬─────────────────────────────┬─────────────────────────────┘
+                │ imports ES modules          │ optional fetch() to localhost:11434
+                ▼                             ▼
+┌───────────────────────────────┐   ┌───────────────────────────────────────┐
+│  js/logistics-engine.js       │   │  Local Ollama (llama3:latest)         │
+│  • SKU Classification Fallback│   │  • Unstructured SKU auto-classification│
+│  • 3D Pallet Builder (LIFO)   │   │  • Grounded safety/economic analysis  │
+│  • Fleet Cost Optimizer       │   │    (temp: 0.0 + deterministic pass    │
+│  • Axle & CoG Static Physics  │   │     short-circuit; falls back to      │
+│  • 49 CFR §177.848 / §172.202 │   │     Local Rules if offline)           │
+└───────────────┬───────────────┘   └───────────────────────────────────────┘
+                │ shared helpers
+                ▼
+┌───────────────────────────────────────────────────────────────────────────┐
+│  js/io-exports.js                                                         │
+│  • Robust CSV / TSV / ERP WMS JSON Importer & Sample Template Generator   │
+│  • WMS Dispatch Plan JSON Exporter                                        │
+│  • Self-Contained Printable HTML/SVG Bill of Lading & Dock Load Sheet     │
+│    (0 external assets, local timezone dates, toggleable internal costs)   │
+└───────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Technology Stack
 
-#### Frontend
-- **React 19.2.0**: Modern UI library with latest features
-- **TypeScript 5.8.2**: Type-safe development
-- **Vite 6.2.0**: Lightning-fast build tool and dev server
-- **HTML5 Canvas**: High-performance 3D rendering
-
-#### Backend/AI
-- **Google Gemini AI**: `@google/genai` SDK v1.28.0
-- **Model**: `gemini-2.5-flash` with structured JSON output
-- **Retry Logic**: Exponential backoff (2s, 4s, 8s)
-
-#### Development Tools
-- **Node.js**: Runtime environment
-- **npm**: Package management
-- **Git**: Version control
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **UI & Workbench Shell** | `index.html` (Vanilla HTML5 / CSS3 / ES Modules) | Two-stage responsive SPA, localStorage save/load/reset, state orchestration |
+| **3D Visualization** | Three.js `0.170.0` (`importmap` CDN ES module + `OrbitControls`) | Real-scale truck bays, trailers, flatbeds, wheel wells, color-coded pallets & top-down overlays |
+| **Logistics & Physics Engine** | `js/logistics-engine.js` | Zero-dependency ES module implementing Pillars 1–6 (packing, fleet costing, axle physics, compliance) |
+| **Data I/O & Printable BOL** | `js/io-exports.js` | RFC-style CSV/TSV parser, WMS JSON import/export, and standalone print/PDF Bill of Lading generator |
+| **Local AI (Optional)** | Ollama HTTP API (`llama3:latest`, `http://localhost:11434`) | SKU classification + grounded dispatch narrative & DOT safety alert validation |
+| **Automated Tests** | Node.js built-in ESM (`node:assert/strict`) | `tests/engine.test.mjs` (27 tests) & `tests/io-exports.test.mjs` (14 tests) |
 
 ---
 
-## ✨ Key Features
+## Key Features (Pillars 1–6)
 
-### 1. **Dynamic Box Input System**
-- Add/remove unlimited box types
-- Specifications:
-  - Name, dimensions (L×W×H in inches)
-  - Weight (lbs), quantity
-  - Stackable property toggle
-- Real-time validation
-- Duplicate box types with one click
+### Stage 1: Define Shipment (`1. Define Shipment`)
+- **Full-Width Dynamic Cargo Table:** Configure SKU name, dimensions (`L × W × H` in inches), unit weight (`lbs`), quantity, `Stop #`, `Temp Zone` (`ambient`, `chilled`, `frozen`), `Orientation Lock` (`upright`, `any`, `fixed`), `Max Top-Load (lbs)`, `Max Stack Layers`, and `Hazmat Class`.
+- **Smart Constraints UI:** Toggling **`No-Stack`** automatically disables and visually greys out redundant `Top-Load (lbs)` and `Max Layers` inputs.
+- **Palletized vs. Floor-Loaded (`No Pallet`):** Each SKU can toggle between automatic palletization (`Standard 48×40 Wood`, `Heavy-Duty Skid`, `Hazmat Containment Pallet`, `Plastic Hygienic Pallet`) and **`Floor-Load` (`0` lb tare, `0"` base height)** for dock-floor stacking.
+- **Bulk Manifest Intake:** Import multi-stop manifests via **CSV / TSV** (drag-and-drop file or clipboard paste with flexible header aliases) or **WMS JSON**, or download a starter CSV template.
+- **Fleet Yard & Dispatch Economics:** Configure Yard Availability (`Yard Qty`), fixed rate (`$/Truck`), and mileage rate (`$/Mi`) across 6 vehicle types, with live **`Multi-Temp / Reefer` validation warnings** in Section 3 when cold-chain items lack a compatible Reefer unit or insulated bulkhead setup.
 
-### 2. **Flexible Truck Selection**
-Available truck types:
-- **Small Box Truck**: 7,500 lbs / 500 ft³
-- **Medium Duty Truck**: 15,000 lbs / 1,000 ft³
-- **Heavy Duty Semi-Trailer**: 45,000 lbs / 2,800 ft³
-- **Flatbed Truck**: 48,000 lbs / 2,500 ft³
-
-### 3. **AI-Powered Optimization**
-Gemini AI analyzes and generates:
-- **Shipment Summary**: Total weight, volume, boxes, pallets
-- **Optimal Truck Count**: Minimum trucks needed
-- **Load Distribution**: Per-truck utilization details
-- **Economic Analysis**: Cost efficiency scoring (0-100)
-- **Recommendations**: Actionable improvement suggestions
-
-### 4. **Advanced 3D Visualization**
-- **Pallet-Based System**: Uses standard 48"×40"×60" pallets
-- **Realistic Dimensions**: Accurate truck size representation
-- **Multiple Views**: 3D, side, and top perspectives
-- **Interactive Controls**:
-  - Mouse drag to rotate (3D view)
-  - Scroll to zoom
-  - View angle switching
-- **Layer-by-Layer Loading**: Fills floor before stacking
-- **Color-Coded Boxes**: Easy identification by type
-
-### 5. **Utilization Constraints**
-User-configurable limits:
-- **Weight Utilization**: 1-100% (default 80%)
-- **Volume Utilization**: 1-100% (default 80%)
-- Ensures safety margins and regulatory compliance
-
-### 6. **Plan Management**
-- Save optimization results locally
-- Load previous plans
-- Clear and reset functionality
-- Persistent storage using localStorage
+### Stage 2: 3D Load Plan (`2. 3D Load Plan`)
+- **Three.js 3D Workbench:** Full-viewport 3D canvas with dark/light studio themes and 3 camera presets (`3D Orbit`, `Side Profile`, `Top-Down Plan`). Switching to **`Top-Down Plan`** renders crisp **`P# (S#)`** pallet-and-stop badges directly on cargo plus a **`REAR DOOR`** dock orientation label.
+- **Live Manual Override (`Move Pallets`):** Click any loaded pallet in the 3D scene and relocate it to another floor slot to immediately recalculate axle distribution, Center of Gravity (`CoG`), and `LIFO`/`FILO` stop compliance.
+- **Centralized Limiting Factor & GVW Equation:** Shared helpers compute **`slotPct` (`usedSlots / maxSlots`) alongside `weightPct` and `volumePct`** (e.g., `Floor / Slot-Limited (8/8)`) and display the unified gross weight breakdown **`Curb X + Cargo Y + Tare Z = GVW W / M lbs`** identically on Page 2 and the printed Bill of Lading.
+- **Persistent Plan Controls:** Top header actions (`Save Plan`, `Load Saved`, `Reset`, `Light/Dark Mode`) persist shipments and fleet rules in `localStorage`.
 
 ---
 
-## 🔧 Technical Implementation
+## Fleet & Pallet Specifications
 
-### Frontend Components
+### Supported Fleet Vehicles (`AVAILABLE_TRUCKS` in `js/logistics-engine.js`)
 
-#### 1. **BoxInputTable.tsx**
-```typescript
-// Manages box input with dynamic add/remove
-// Features: validation, duplication, real-time updates
-```
-**Key Functions:**
-- `addBox()`: Creates new box entry
-- `updateBox()`: Modifies box properties
-- `removeBox()`: Deletes box with confirmation
-- `duplicateBox()`: Clones existing box
+| Vehicle Name | Payload Cap | Volume Cap | Interior Deck (`L × W × H`) | Clearance Label | Yard Default | Rates (`$/Truck` · `$/Mi`) | Special Features |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Small Box Truck** | 7,500 lbs | 500 ft³ | `144" × 84" × 72"` | `Door 68"` | 4 | `$320` · `$1.85/mi` | Wheel well obstructions (`x=90"–126"`) |
+| **Medium Duty Truck** | 15,000 lbs | 1,000 ft³ | `216" × 92" × 87"` | `Door 82"` | 3 | `$480` · `$2.35/mi` | Standard regional dry box (`8` pallet slots) |
+| **Refrigerated Box Truck (Reefer)** | 14,000 lbs | 850 ft³ | `204" × 88" × 82"` | `Door 77"` | 2 | `$640` · `$2.95/mi` | `16"` front reefer unit, Multi-Temp bulkheads |
+| **Heavy Duty Semi-Trailer** | 45,000 lbs | 2,800 ft³ | `636" × 98" × 106"` | `Door 100"` | 4 | `$950` · `$3.40/mi` | 3-axle DOT Bridge tracking (`Steer/Drive/Trailer`) |
+| **53' Multi-Temp Reefer Trailer** | 43,000 lbs | 2,550 ft³ | `612" × 94" × 100"` | `Door 94"` | 2 | `$1,220` · `$4.10/mi` | `24"` nose reefer unit, Frozen/Chilled/Ambient zones |
+| **Flatbed Truck** | 48,000 lbs | 2,500 ft³ | `576" × 102" × 74"` | `Open Deck · 102" H` | 2 | `$1,050` · `$3.65/mi` | Blocks cold, fragile, hazmat & un-tarped cartons |
 
-#### 2. **TruckSelector.tsx**
-```typescript
-// Multi-select truck interface
-// Displays capacity badges and descriptions
-```
-**Features:**
-- Visual truck cards with hover effects
-- Capacity display (weight + volume)
-- Multi-selection toggle
+### Pallet & Floor-Load Standards (`PALLET_SPECS` in `js/logistics-engine.js`)
 
-#### 3. **OptimizationSliders.tsx**
-```typescript
-// Interactive constraint configuration
-// Real-time value updates with visual feedback
-```
-**Controls:**
-- Weight utilization slider (1-100%)
-- Volume utilization slider (1-100%)
-- Percentage display with color coding
-
-#### 4. **TruckVisualization.tsx** (Core Visualization)
-```typescript
-// Advanced pallet-based 3D rendering
-// 280+ lines of sophisticated packing algorithm
-```
-
-**Pallet Algorithm:**
-```typescript
-const PALLET_LENGTH = 48;  // inches
-const PALLET_WIDTH = 40;   // inches
-const PALLET_MAX_HEIGHT = 60; // inches
-
-// Calculate pallet grid layout
-const palletsAlongLength = floor(truckLength / PALLET_LENGTH);
-const palletsAlongWidth = floor(truckWidth / PALLET_WIDTH);
-const palletsPerLayer = palletsAlongLength × palletsAlongWidth;
-const maxLayers = floor(truckHeight / PALLET_MAX_HEIGHT);
-
-// Load boxes layer by layer from corner (0,0,0)
-for (layer in maxLayers) {
-  for (width in palletsAlongWidth) {
-    for (length in palletsAlongLength) {
-      // Place pallet and load boxes
-    }
-  }
-}
-```
-
-**3D Projection Math:**
-```typescript
-// Perspective projection with rotation
-const radX = (rotationX * PI) / 180;
-const radY = (rotationY * PI) / 180;
-
-// Rotate around Y axis (horizontal)
-x = point.x * cos(radY) - point.z * sin(radY);
-z = point.x * sin(radY) + point.z * cos(radY);
-
-// Rotate around X axis (vertical)
-y2 = y * cos(radX) - z * sin(radX);
-z2 = y * sin(radX) + z * cos(radX);
-
-// Perspective projection
-scale = fov / (fov + z + distance);
-x2d = x * scale * zoom + width/2;
-y2d = -y * scale * zoom + height/2;
-```
-
-#### 5. **ResultsDisplay.tsx**
-```typescript
-// Comprehensive results presentation
-// 485 lines including all visualizations
-```
-**Sections:**
-- Shipment summary cards
-- Truck requirements grid
-- Visual load summary with progress bars
-- Utilization details per truck
-- Economic analysis
-- Recommendations panel
-
-### Backend Integration
-
-#### geminiService.ts
-**Core AI Integration:**
-
-```typescript
-// Initialize Gemini AI
-const ai = new GoogleGenAI({ 
-  apiKey: import.meta.env.VITE_GEMINI_API_KEY 
-});
-
-// Structured output schema
-const responseSchema = {
-  type: Type.OBJECT,
-  properties: {
-    shipmentSummary: { ... },
-    trucksNeeded: [ ... ],
-    planAnalysis: String,
-    utilization: [ ... ],
-    economicAnalysis: String,
-    economicScore: Number,
-    recommendations: String
-  }
-};
-```
-
-**Retry Logic with Exponential Backoff:**
-```typescript
-const maxRetries = 3;
-const baseDelay = 2000; // 2 seconds
-
-for (let attempt = 0; attempt < maxRetries; attempt++) {
-  try {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: responseSchema,
-      },
-    });
-    return parseResponse(response);
-  } catch (error) {
-    if (isRetryable(error) && !isLastAttempt) {
-      const delay = baseDelay * Math.pow(2, attempt);
-      await sleep(delay);
-      continue;
-    }
-    throw error;
-  }
-}
-```
+| Pallet Type | Tare Weight | Base Height | Footprint | Color Coding | Primary Role |
+| :--- | :---: | :---: | :---: | :--- | :--- |
+| **Standard 48×40 Wood** | 45 lbs | 5.5" | `48" × 40"` | Tan (`#c4955c`) | General dry goods |
+| **Heavy-Duty Skid** | 65 lbs | 6.0" | `48" × 40"` | Brown (`#78563c`) | Heavy machinery (`>= 150 lbs` unit weight) & oversized cargo |
+| **Hazmat Containment Pallet** | 55 lbs | 6.0" | `48" × 40"` | Yellow (`#facc15`) | Spill-bunded rear-isolated dangerous goods |
+| **Plastic Hygienic Pallet** | 38 lbs | 5.5" | `48" × 40"` | Blue (`#2563eb`) | Washable forward-insulated chilled / frozen food & pharma |
+| **Floor-Loaded (No Pallet)** | 0 lbs | 0.0" | `48" × 40"` | Slate (`#64748b`) | Full `60"` stack envelope with zero pallet tare overhead |
 
 ---
 
-## 🤖 AI Prompt Engineering
+## DOT Compliance, Hazmat Rules & Printable Bill of Lading
 
-### Complete Gemini Prompt
-
-The application uses a comprehensive prompt to guide Gemini AI:
-
-```
-You are an expert logistics and shipping planner. Your task is to create 
-an optimal truck loading plan that respects user-defined constraints.
-
-**Cargo Details:**
-- [count] boxes of "[name]" | Dimensions: LxWxH inches | Weight: lbs | Stackable: bool
-
-**Available Trucks:**
-- [name] | Max Weight: lbs | Max Volume: cubic inches
-
-**User-Defined Constraints:**
-- Maximum Weight Utilization Per Truck: [X]%
-- Maximum Volume Utilization Per Truck: [X]%
-
-**Instructions:**
-1. Calculate overall shipment summary (weight, volume, boxes, pallets, limiting factor)
-2. Devise loading plan to ship all cargo using available trucks
-3. CRITICAL: NO truck can exceed utilization constraints
-4. Primary goal: Use MINIMUM number of trucks possible
-5. Determine final truck count for each type
-6. CRITICAL: Utilization array must match truck count exactly
-7. Calculate per-truck loaded weight/volume and utilization %
-8. Provide brief analysis as HTML unordered list
-9. Offer brief economic analysis as HTML list
-10. Calculate economicScore (0-100) based on cost-effectiveness
-11. Provide actionable recommendations as HTML list
-12. Use extremely concise and simple language
-
-**FINAL VALIDATION:** Verify utilization entries = sum of trucksNeeded counts
-
-Return result in JSON format according to schema.
-```
-
-### Prompt Iterations & Refinements
-
-#### Iteration 1: Basic Optimization
-- Initial prompt focused only on minimizing trucks
-- Result: Worked but lacked detail
-
-#### Iteration 2: Added Constraints
-- Introduced weight and volume utilization limits
-- Result: Better compliance with user requirements
-
-#### Iteration 3: Structured Output
-- Implemented JSON schema for consistent responses
-- Added responseSchema parameter
-- Result: Reliable, parseable output
-
-#### Iteration 4: Validation Rules
-- Added critical instructions for utilization array matching
-- Included final validation step
-- Result: Eliminated truck count mismatches
-
-#### Iteration 5: Enhanced Details
-- Added pallet estimation
-- Included limiting factor analysis
-- Economic scoring
-- Result: Comprehensive, actionable insights
-
-#### Iteration 6: Error Handling
-- Added retry logic for API overload
-- Exponential backoff strategy
-- Detailed error messages
-- Result: Robust, production-ready integration
+- **Axle Equilibrium & CoG:** Computes real-time Steer, Drive, and Trailer Tandem axle reactions against DOT bridge limits (`12,000 / 34,000 / 34,000 / 80,000 lbs` on semis) and automatically shifts heavy cargo rearward when safe without breaking `LIFO`/`FILO` stop ordering.
+- **49 CFR §177.848 Hazmat Segregation:** Enforces cross-class compatibility (e.g., separating `Class 3 Flammable` from `Class 5.1 Oxidizer` onto distinct yard trucks when multiple trucks are available, and flagging unavoidable conflicts).
+- **49 CFR §172.202 Shipping Papers & Thresholds:** Evaluates `>= 1,001 lb` Table 2 placard thresholds vs. `< 1,001 lb` (`Placards Not Required`), Table 1 any-quantity rules (`Class 2.1`, `Class 6.1`), UN/NA numbers & Packing Groups (e.g., `UN1263, Paint Related Material, Class 3, PG II`), and displays `CHEMTREC 1-800-424-9300` 24-hour emergency response contact details.
+- **Self-Contained Printable HTML/SVG BOL:** `buildLoadSheetHtml` generates a zero-dependency print view featuring:
+  - 3-column **Shipper / Carrier / Freight Terms** (`Prepaid`, `Collect`, `3rd Party`), **Consignee / Stop Addresses**, and **Equipment / Tractor # / Seal #** blocks
+  - Local timezone formatting (`Intl.DateTimeFormat`)
+  - Overhead **2D SVG deck map** with pallet IDs, bulkhead partitions, and CoG crosshair
+  - Front-to-rear forklift sign-off sequence table
+  - **Privacy guard:** Internal dispatch costs (`$`) and internal optimization scores (`/100`) are **hidden by default** on the BOL unless the **`Include Internal Cost`** checkbox is enabled (`{ includeInternalCost: true }`).
 
 ---
 
-## 🔄 Development Process
+## Grounded Local Llama 3 Integration (Ollama)
 
-### Phase 1: Planning & Setup (Day 1)
-- ✅ Project structure design
-- ✅ Technology stack selection
-- ✅ Component architecture planning
-- ✅ Vite + React + TypeScript setup
-
-### Phase 2: Core UI Development (Day 2-3)
-- ✅ BoxInputTable component
-- ✅ TruckSelector interface
-- ✅ OptimizationSliders controls
-- ✅ Basic styling with Tailwind CSS
-
-### Phase 3: AI Integration (Day 4-5)
-- ✅ Gemini API setup
-- ✅ Prompt engineering
-- ✅ Response schema design
-- ✅ Error handling implementation
-
-### Phase 4: Visualization (Day 6-8)
-- ✅ Canvas-based 3D rendering
-- ✅ Perspective projection math
-- ✅ Interactive controls (rotate, zoom)
-- ✅ Multiple view angles
-
-### Phase 5: Pallet System (Day 9-10)
-- ✅ Pallet-based packing algorithm
-- ✅ Layer-by-layer loading logic
-- ✅ Realistic truck dimensions
-- ✅ Volume-based box distribution
-
-### Phase 6: Results & Analysis (Day 11-12)
-- ✅ ResultsDisplay component
-- ✅ Utilization visualizations
-- ✅ Economic analysis display
-- ✅ Recommendations panel
-
-### Phase 7: Polish & Testing (Day 13-14)
-- ✅ Retry logic with exponential backoff
-- ✅ Input validation
-- ✅ Error messaging
-- ✅ Plan save/load functionality
-- ✅ Cross-browser testing
+- **Endpoint & Model:** Connects directly from the browser to `http://localhost:11434/api/chat` using `llama3:latest` (`11434` CORS must allow browser origin).
+- **Two AI Capabilities:**
+  1. **SKU Classification:** Infers estimated dimensions, category, stackability, fragility, temperature zone, hazmat class, and pallet recommendation from just a product name and unit weight (`normalizeClassification`).
+  2. **Grounded Dispatch & Safety Insights:** Passes pre-computed JSON metrics (`costPerMile`, `weightPct`, `volumePct`, `slotPct`, `hazmatLbs`, `placardsRequired`) so Llama 3 never fabricates ratios or `?` placeholders. Uses `temperature: 0.0` safety grounding (`buildGroundedSafetyFacts`) and deterministically short-circuits to a green compliance pass card when zero DOT/axle/temp/placard/LIFO violations exist.
+- **Lifecycle Controls:** Automatically cancels in-flight requests via request tokens and re-triggers clean analysis on `Re-Optimize`, `Load Saved`, and `Reset`.
 
 ---
 
-## 📊 Features Deep Dive
+## Quick Start (Run Locally)
 
-### 1. Pallet-Based Loading System
+Because the app uses native browser ES modules (`<script type="module">` importing `./js/logistics-engine.js` and `./js/io-exports.js`), serve the folder over HTTP rather than opening via `file://`:
 
-**Why Pallets?**
-- Industry standard: 48"×40" pallets (ISO standard)
-- Efficient handling: Forklifts, pallet jacks
-- Space optimization: Standardized grid layout
-- Realistic simulation: Matches actual warehouse operations
-
-**Algorithm Logic:**
-1. Calculate pallet grid based on truck dimensions
-2. Determine how many pallets fit per layer
-3. Load boxes onto each pallet (max 60" height)
-4. Fill entire floor layer before stacking
-5. Start from corner (0,0,0) and move systematically
-
-**Benefits:**
-- ✅ More realistic than random box placement
-- ✅ Aligns with Gemini's pallet count estimate
-- ✅ Better space utilization
-- ✅ Easier to understand visually
-
-### 2. Volume-Based Box Distribution
-
-**Problem Solved:**
-Initial implementation divided boxes evenly across trucks, ignoring different truck capacities.
-
-**Solution:**
-```typescript
-const totalCargoVolume = sum(box.volume × box.count);
-const thisVolumeUsed = currentUtil.totalVolume;
-const volumeRatio = thisVolumeUsed / totalCargoVolume;
-
-// Proportional distribution
-boxesForThisTruck = floor(box.count × volumeRatio);
+### 1. Start a Local Static Server
+```powershell
+# Using Python (from project root)
+python -m http.server 4173
 ```
-
-**Result:**
-- Small trucks get fewer boxes (realistic)
-- Heavy trucks get more boxes (efficient)
-- Matches Gemini's utilization calculations
-
-### 3. Interactive 3D Controls
-
-**Mouse Interactions:**
-- **Drag**: Rotate view (modifies rotationX, rotationY)
-- **Scroll**: Zoom in/out (adjusts zoom factor)
-- **Buttons**: Switch between 3D, side, top views
-
-**Implementation:**
-```typescript
-const handleMouseMove = (e: React.MouseEvent) => {
-  if (!isDragging.current) return;
-  const deltaX = e.clientX - lastMousePos.current.x;
-  const deltaY = e.clientY - lastMousePos.current.y;
-  setRotationY(prev => prev + deltaX * 0.5);
-  setRotationX(prev => prev - deltaY * 0.5);
-};
-```
-
-### 4. Economic Scoring
-
-Gemini calculates a score (0-100) based on:
-- **Truck utilization**: Higher = better score
-- **Number of trucks**: Fewer = better score  
-- **Load balance**: Even distribution = better score
-- **Cost efficiency**: Optimal truck type selection
-
-**Interpretation:**
-- 90-100: Excellent optimization
-- 70-89: Good efficiency
-- 50-69: Moderate, room for improvement
-- 0-49: Poor, needs reconfiguration
-
----
-
-## 🚀 Setup & Installation
-
-### Prerequisites
-- **Node.js** (v18 or higher)
-- **npm** (comes with Node.js)
-- **Gemini API Key** (free from Google AI Studio)
-
-### Step-by-Step Installation
-
-1. **Clone or Download Project**
+Or with Node.js:
 ```bash
-cd trucking-problem
+npx serve -l 4173 .
+```
+Then open **`http://localhost:4173/index.html`** in your browser.
+
+### 2. Optional: Enable Local Llama 3 via Ollama
+Install [Ollama](https://ollama.com/), pull `llama3`, and start the daemon with `OLLAMA_ORIGINS="*"` so browser requests on `localhost:4173` are permitted:
+
+**Windows PowerShell:**
+```powershell
+ollama pull llama3
+$env:OLLAMA_ORIGINS="*"; ollama serve
 ```
 
-2. **Install Dependencies**
+**macOS / Linux:**
 ```bash
-npm install
+ollama pull llama3
+OLLAMA_ORIGINS="*" ollama serve
 ```
 
-3. **Configure API Key**
-
-Edit `.env.local`:
-```env
-VITE_GEMINI_API_KEY=your_actual_api_key_here
-```
-
-Get your API key: https://aistudio.google.com/app/apikey
-
-4. **Run Development Server**
-```bash
-npm run dev
-```
-
-5. **Open Browser**
-Navigate to: `http://localhost:3000`
-
-### Building for Production
-
-```bash
-npm run build
-```
-
-Output will be in `dist/` folder.
-
-### Preview Production Build
-
-```bash
-npm run preview
-```
+*(If Ollama is not running, the header badge displays `Llama 3 · Offline (Local Rules)` and all features continue operating deterministically.)*
 
 ---
 
-## 📖 User Guide
+## Repository Structure
 
-### Basic Workflow
-
-1. **Add Boxes**
-   - Click "Add Box" button
-   - Enter dimensions (length, width, height in inches)
-   - Specify weight (pounds) and quantity
-   - Toggle stackable property if applicable
-
-2. **Select Trucks**
-   - Click on truck cards to select
-   - Multiple trucks can be selected
-   - View capacity details on hover
-
-3. **Set Constraints**
-   - Adjust weight utilization slider (default 80%)
-   - Adjust volume utilization slider (default 80%)
-   - Higher values = tighter packing, lower safety margin
-
-4. **Generate Plan**
-   - Click "Generate Optimal Shipping Plan"
-   - Wait for AI processing (2-5 seconds)
-   - Automatic retry if API is busy
-
-5. **Review Results**
-   - Check shipment summary
-   - View truck requirements
-   - Examine 3D visualization
-   - Read recommendations
-
-6. **Interact with Visualization**
-   - Select different trucks from dropdown
-   - Drag to rotate 3D view
-   - Scroll to zoom
-   - Switch view angles
-
-7. **Save Plan** (Optional)
-   - Click "Save This Plan"
-   - Retrieve later with "Load Saved Plan"
-
----
-
-## 🧪 Testing & Validation
-
-### Test Scenarios Performed
-
-#### Test 1: Small Load
-**Input:**
-- 10 boxes: 20×20×20", 50 lbs each
-- Medium Duty Truck selected
-- 80% utilization
-
-**Result:** ✅ 1 truck, 45% utilization, economicScore: 72
-
-#### Test 2: Large Mixed Load
-**Input:**
-- 100 small boxes: 12×12×12", 20 lbs
-- 50 medium boxes: 24×24×24", 80 lbs  
-- 20 large boxes: 36×36×36", 150 lbs
-- All trucks selected
-- 75% utilization
-
-**Result:** ✅ 3 trucks (1 Heavy, 2 Medium), economicScore: 88
-
-#### Test 3: Weight-Limited
-**Input:**
-- 50 boxes: 10×10×10", 500 lbs each (very dense)
-- Heavy Duty selected
-- 90% utilization
-
-**Result:** ✅ Correctly identifies weight as limiting factor
-
-#### Test 4: Volume-Limited
-**Input:**
-- 200 boxes: 48×48×48", 10 lbs each (very light)
-- All trucks selected
-- 85% utilization
-
-**Result:** ✅ Correctly identifies volume as limiting factor
-
-### Validation Checks Implemented
-
-✅ **Input Validation:**
-- Positive numbers only
-- Required fields enforcement
-- At least 1 box and 1 truck
-
-✅ **API Error Handling:**
-- Network errors
-- Authentication failures
-- Rate limiting
-- Server overload (with retry)
-
-✅ **Data Consistency:**
-- Utilization array matches truck count
-- Total boxes distributed correctly
-- Pallet count alignment
-
----
-
-## 🔐 Security & Best Practices
-
-### Environment Variables
-- ✅ API key stored in `.env.local`
-- ✅ Prefixed with `VITE_` for Vite exposure
-- ✅ `.env.local` in `.gitignore`
-- ✅ Never committed to repository
-
-### Type Safety
-- ✅ Full TypeScript implementation
-- ✅ Strict type checking enabled
-- ✅ Interface definitions for all data structures
-
-### Error Handling
-- ✅ Try-catch blocks around API calls
-- ✅ User-friendly error messages
-- ✅ Console logging for debugging
-- ✅ Graceful degradation
-
-### Performance
-- ✅ React.memo for component optimization
-- ✅ useRef for animation frame management
-- ✅ Efficient canvas rendering
-- ✅ Debounced input handlers
-
----
-
-## 📈 Future Enhancements
-
-### Planned Features
-1. **Multi-Stop Routes**
-   - Route optimization
-   - Delivery sequence planning
-   
-2. **Cost Calculations**
-   - Fuel costs per mile
-   - Driver labor costs
-   - Truck rental rates
-
-3. **Historical Analytics**
-   - Save all plans to database
-   - Trend analysis
-   - Efficiency reports
-
-4. **Advanced Constraints**
-   - Temperature control requirements
-   - Fragile item handling
-   - Hazmat regulations
-
-5. **Export Functionality**
-   - PDF reports
-   - Excel spreadsheets
-   - 3D model exports (STL, OBJ)
-
-6. **Real-Time Collaboration**
-   - Multi-user planning
-   - Cloud synchronization
-   - Team sharing
-
----
-
-## 🐛 Known Issues & Limitations
-
-### Current Limitations
-
-1. **API Dependency**
-   - Requires internet connection
-   - Subject to Gemini API availability
-   - Rate limits on free tier
-
-2. **Visualization Performance**
-   - Large box counts (>500) may slow rendering
-   - Canvas redraw on every interaction
-
-3. **Browser Compatibility**
-   - Optimized for Chrome/Edge
-   - Safari may have canvas rendering differences
-
-4. **Mobile Experience**
-   - Desktop-first design
-   - Touch controls not fully optimized
-
----
-
-## 📚 Code Structure
-
-```
+```text
 trucking-problem/
-├── components/
-│   ├── BoxInputTable.tsx        # Box input interface
-│   ├── TruckSelector.tsx        # Truck selection UI
-│   ├── OptimizationSliders.tsx  # Constraint controls
-│   ├── TruckVisualization.tsx   # 3D canvas rendering
-│   ├── ResultsDisplay.tsx       # Results presentation
-│   └── icons.tsx                # SVG icon components
-│
-├── services/
-│   └── geminiService.ts         # AI API integration
-│
-├── src/
-│   ├── App.tsx                  # Main application (duplicate)
-│   └── services/
-│       └── geminiService.ts     # AI API (duplicate)
-│
-├── App.tsx                      # Main application component
-├── types.ts                     # TypeScript interfaces
-├── constants.ts                 # App constants
-├── index.tsx                    # React entry point
-├── vite.config.ts              # Vite configuration
-├── tsconfig.json               # TypeScript config
-├── vite-env.d.ts              # Vite environment types
-├── .env.local                  # Environment variables
-├── package.json                # Dependencies
-└── README.md                   # This file
+├── index.html                 # Active 2-stage Studio UI, Three.js 3D viewport & Ollama orchestration
+├── js/
+│   ├── logistics-engine.js    # Core ES module: pallet packing, fleet optimizer, axle/CoG & 49 CFR compliance
+│   └── io-exports.js          # ES module: CSV/TSV/WMS JSON parser, exporter & self-contained HTML/SVG BOL
+├── tests/
+│   ├── engine.test.mjs        # 27 automated unit/integration tests for js/logistics-engine.js
+│   └── io-exports.test.mjs    # 14 automated unit/integration tests for js/io-exports.js
+└── README.md                  # Project architecture & usage guide
 ```
 
----
-
-## 🎓 Learning Outcomes
-
-### Technical Skills Developed
-
-1. **React Advanced Patterns**
-   - Component composition
-   - State management
-   - useRef for performance
-   - Controlled components
-
-2. **TypeScript Mastery**
-   - Interface design
-   - Type safety enforcement
-   - Generic types
-   - Utility types
-
-3. **AI Integration**
-   - Prompt engineering
-   - Structured output handling
-   - Error recovery
-   - Retry mechanisms
-
-4. **Canvas Rendering**
-   - 2D context API
-   - Coordinate transformations
-   - Perspective projection
-   - Event handling
-
-5. **Algorithm Design**
-   - 3D bin packing
-   - Space partitioning
-   - Greedy algorithms
-   - Optimization techniques
-
-6. **User Experience**
-   - Interactive controls
-   - Visual feedback
-   - Error messaging
-   - Loading states
+> **Note on legacy files:** Root-level TypeScript/Vite prototype files from the initial React + Gemini exploration (`App.tsx`, `constants.ts`, `types.ts`, `index.tsx`, `package.json`, `tsconfig.json`, `vite.config.ts`, `components/`, `services/`, `src/`) remain in the repository for reference and are not used by the active `index.html` ES-module application.
 
 ---
 
-## 🏆 Project Achievements
+## Automated Verification & Testing
 
-### Quantitative Metrics
-- **Lines of Code**: ~2,800
-- **Components**: 6 major, 8 supporting
-- **API Integrations**: 1 (Gemini AI)
-- **Test Scenarios**: 10+
-- **Development Time**: 14 days
+Run the full Node.js ESM test suite (requires Node.js 18+ with zero third-party test packages):
 
-### Qualitative Achievements
-✅ Production-ready error handling  
-✅ Realistic industry-standard pallet system  
-✅ Interactive 3D visualization  
-✅ AI-powered intelligent optimization  
-✅ Comprehensive documentation  
-✅ Type-safe codebase  
-✅ Responsive design  
-✅ Local data persistence  
+```powershell
+node tests/engine.test.mjs
+node tests/io-exports.test.mjs
+```
 
----
+Or run syntax verification on both modules:
 
-## 📞 Support & Contact
+```powershell
+node --check js/logistics-engine.js
+node --check js/io-exports.js
+```
 
-**Developer:** Sailendra Silwal  
-**GitHub:** [amritsilwal400](https://github.com/amritsilwal400/trucking-problem)  
-**Email:** [Your Email]
-
-### Getting Help
-
-1. **API Issues**: Check console for detailed error logs
-2. **Visualization Problems**: Try different browsers
-3. **Build Errors**: Delete `node_modules` and reinstall
-4. **General Questions**: Open GitHub issue
-
----
-
-## 📄 License
-
-This project was developed as coursework. All rights reserved.
-
----
-
-## 🙏 Acknowledgments
-
-- **Google AI Studio** for Gemini API access
-- **React Team** for excellent documentation
-- **Vite Team** for blazing-fast tooling
-- **TypeScript Team** for type safety
-- **Course Instructor** for guidance and support
-
----
-
-## 📝 Conclusion
-
-This Intelligent Truck Load Optimizer demonstrates the power of combining modern web technologies with cutting-edge AI to solve real-world logistics challenges. The application successfully integrates:
-
-- ✅ Advanced AI prompt engineering
-- ✅ Sophisticated 3D visualization
-- ✅ Industry-standard pallet systems
-- ✅ Robust error handling
-- ✅ Type-safe development
-- ✅ User-friendly interface
-
-The project showcases not just technical implementation, but also thoughtful architecture, iterative development, and practical problem-solving skills essential for modern software engineering.
-
----
-
-**Last Updated:** November 23, 2025  
-**Version:** 1.0.0  
-**Status:** ✅ Production Ready
+### Current Test Coverage
+- **`tests/engine.test.mjs` (27 tests):** Verifies all exported symbols, `PALLET_SPECS` tare/height constants (`0` tare/height for `Floor-Loaded`), static axle equilibrium and automatic rearward balancing, `LIFO`/`FILO` stop sequencing and manual move recalculation, 3-axis orientation locks & `maxTopLoadLbs`/`maxStackLayers` enforcement, multi-temp Reefer selection & validation warnings, Flatbed `Open Deck · 102" H` clearance & cargo exclusions, `Floor / Slot-Limited` factor comparisons, 49 CFR §177.848 truck splitting, `formatGvwEquation`, `getHazmatShippingDescription`, and `buildGroundedSafetyFacts`.
+- **`tests/io-exports.test.mjs` (14 tests):** Verifies CSV/TSV quoting/BOM/dimension warnings, Floor-Loaded CSV column round-trip, WMS JSON export/re-import parity, self-contained BOL security checks (no `<script>` tags or external URLs), default suppression vs. `{ includeInternalCost: true }` toggle, Shipper/Consignee/Equipment blocks, `< / >= 1,001 lb` threshold & `CHEMTREC` / `UN1263` formatting, local timestamps, and overhead SVG deck rendering.
